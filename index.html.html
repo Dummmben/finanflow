@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="es" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinanFlow — Gestión y Proyección de Finanzas Personales</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para gráficos interactivos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons para iconografía moderna y limpia -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        emerald: {
+                            50: '#ecfdf5',
+                            500: '#10b981',
+                            600: '#059669',
+                        },
+                        coral: {
+                            50: '#fff1f2',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                        },
+                        indigo: {
+                            50: '#eef2ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados mínimos para sliders y scrollbars */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 8px;
+            border-radius: 999px;
+            background: #e2e8f0;
+        }
+        .dark input[type="range"]::-webkit-slider-runnable-track {
+            background: #334155;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -6px;
+            background-color: #4f46e5;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.4);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        /* Scrollbar sutil */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+    <!-- Notificación Toast Flotante (Reemplazo elegante de alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modal de Confirmación Personalizado (Reemplazo elegante de confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl transform transition-all">
+            <div class="flex items-center gap-3 text-rose-500 mb-3">
+                <i class="ph-fill ph-warning-circle text-3xl"></i>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900 dark:text-white">Confirmar acción</h3>
+            </div>
+            <p id="confirm-message" class="text-slate-600 dark:text-slate-300 text-sm mb-6">¿Estás seguro de continuar?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">Cancelar</button>
+                <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-500/20 transition">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Aporte Extra a una Meta -->
+    <div id="deposit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="ph-duotone ph-piggy-bank text-indigo-500 text-2xl"></i>
+                    Aporte Directo a Meta
+                </h3>
+                <button onclick="closeDepositModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i class="ph ph-x text-xl"></i>
+                </button>
+            </div>
+            <p id="deposit-goal-name" class="text-sm font-medium text-indigo-600 dark:text-indigo-400 mb-4"></p>
+            <form id="deposit-form" class="space-y-4">
+                <input type="hidden" id="deposit-goal-id">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Monto a abonar ($)</label>
+                    <input type="number" id="deposit-amount" step="0.01" min="1" required placeholder="Ej. 500.00"
+                        class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none font-semibold">
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeDepositModal()" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/25">Abonar a Meta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Barra de Navegación Superior -->
+    <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-emerald-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
+                    <i class="ph-bold ph-chart-polar text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg sm:text-xl tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-300">
+                        FinanFlow
+                    </h1>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Control, División de Ahorro y Proyecciones</p>
+                </div>
+            </div>
+
+            <!-- Acciones Rápidas en Header -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="exportToCSV()" title="Exportar a Excel / CSV"
+                    class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-400 dark:hover:bg-emerald-900/60 border border-emerald-200/60 dark:border-emerald-800/60 transition">
+                    <i class="ph-bold ph-file-csv text-base"></i>
+                    <span class="hidden md:inline">Exportar CSV</span>
+                </button>
+
+                <button onclick="confirmResetDemo()" title="Restaurar datos de ejemplo"
+                    class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition">
+                    <i class="ph-bold ph-arrows-counter-clockwise text-base"></i>
+                    <span class="hidden md:inline">Demo</span>
+                </button>
+
+                <button onclick="confirmClearAll()" title="Limpiar todos los datos"
+                    class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-400 dark:hover:bg-rose-900/50 transition">
+                    <i class="ph-bold ph-trash text-base"></i>
+                    <span class="hidden md:inline">Limpiar</span>
+                </button>
+
+                <button id="theme-toggle" aria-label="Cambiar tema"
+                    class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-amber-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+                    <i id="theme-icon" class="ph-fill ph-moon text-lg"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+
+        <!-- 1. TARJETAS DE RESUMEN (KPIs) -->
+        <section aria-label="Resumen Financiero" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            <!-- Ingresos Totales -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Ingresos Totales</span>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                        <i class="ph-bold ph-trend-up text-xl"></i>
+                    </div>
+                </div>
+                <div id="kpi-income" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight">$0.00</div>
+                <p id="kpi-income-count" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">0 registros de ingreso</p>
+            </div>
+
+            <!-- Gastos Totales -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Gastos Totales</span>
+                    <div class="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                        <i class="ph-bold ph-trend-down text-xl"></i>
+                    </div>
+                </div>
+                <div id="kpi-expense" class="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400 tracking-tight">$0.00</div>
+                <p id="kpi-expense-count" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">0 registros de gasto</p>
+            </div>
+
+            <!-- Balance Disponible para Ahorro -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Balance / Ahorro Libre</span>
+                    <div class="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/70 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                        <i class="ph-bold ph-wallet text-xl"></i>
+                    </div>
+                </div>
+                <div id="kpi-balance" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">$0.00</div>
+                <p id="kpi-savings-rate" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Tasa de ahorro: 0%</p>
+            </div>
+
+            <!-- Total Asignado a Metas -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Asignado a Metas</span>
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                        <i class="ph-bold ph-target text-xl"></i>
+                    </div>
+                </div>
+                <div id="kpi-allocated" class="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 tracking-tight">$0.00</div>
+                <p id="kpi-allocated-pct" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">0% del ahorro repartido</p>
+            </div>
+        </section>
+
+        <!-- 2. DASHBOARD DE GRÁFICOS DINÁMICOS -->
+        <section aria-label="Análisis Gráfico" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Gráfico de Dona: Distribución de Gastos -->
+            <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Distribución de Gastos</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Desglose por categoría</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">Egresos</span>
+                </div>
+                <div class="relative flex-1 min-h-[250px] flex items-center justify-center">
+                    <canvas id="expenseChart"></canvas>
+                    <div id="expense-empty-state" class="hidden text-center text-slate-400 text-sm">
+                        <i class="ph ph-chart-pie-slice text-4xl mb-1 block mx-auto"></i>
+                        Sin gastos registrados aún
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gráfico de Líneas/Barras: Evolución y Proyección de Ahorros -->
+            <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Proyección de Crecimiento de Ahorro</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Estimación acumulada según tu ritmo mensual</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                        <button onclick="setChartHorizon(12)" data-horizon="12" class="horizon-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm transition">1 Año</button>
+                        <button onclick="setChartHorizon(36)" data-horizon="36" class="horizon-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 transition">3 Años</button>
+                        <button onclick="setChartHorizon(60)" data-horizon="60" class="horizon-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 transition">5 Años</button>
+                    </div>
+                </div>
+                <div class="relative flex-1 min-h-[250px]">
+                    <canvas id="projectionChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. GESTOR DE METAS Y DIVISIÓN INTELIGENTE DEL AHORRO -->
+        <section aria-label="Metas y División de Ahorros" class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-5">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <i class="ph-duotone ph-target text-2xl text-indigo-600 dark:text-indigo-400"></i>
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">Metas Financieras y División de Ahorro</h2>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                        Reparte porcentualmente tu ahorro disponible entre tus objetivos a corto y largo plazo.
+                    </p>
+                </div>
+
+                <!-- Indicador de Porcentaje Repartido -->
+                <div class="flex flex-wrap items-center gap-3 bg-slate-50 dark:bg-slate-800/80 px-4 py-3 rounded-2xl border border-slate-200/70 dark:border-slate-700/70">
+                    <div>
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Reparto Total</span>
+                        <div class="flex items-baseline gap-2">
+                            <span id="total-allocation-badge" class="text-xl font-extrabold text-indigo-600 dark:text-indigo-400">0%</span>
+                            <span id="unallocated-badge" class="text-xs font-medium text-slate-500 dark:text-slate-400">(100% libre)</span>
+                        </div>
+                    </div>
+                    <button onclick="autoBalanceGoals()" title="Dividir 100% equitativamente entre todas las metas"
+                        class="px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-1.5">
+                        <i class="ph-bold ph-scales"></i>
+                        <span>Equilibrar 100%</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Formulario para Crear Nueva Meta -->
+            <form id="goal-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 bg-slate-50/80 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/60 dark:border-slate-800">
+                <div class="lg:col-span-4">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Nombre de la Meta</label>
+                    <input type="text" id="goal-name" required placeholder="Ej. Fondo de Emergencia, Viaje, Auto..."
+                        class="w-full px-3.5 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div class="lg:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Objetivo ($)</label>
+                    <input type="number" id="goal-target" required min="1" step="0.01" placeholder="5000"
+                        class="w-full px-3.5 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div class="lg:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Plazo</label>
+                    <select id="goal-term" class="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="corto">Corto Plazo (&lt; 1 año)</option>
+                        <option value="largo">Largo Plazo (&gt; 1 año)</option>
+                    </select>
+                </div>
+                <div class="lg:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Asignación (%)</label>
+                    <input type="number" id="goal-pct" required min="0" max="100" value="20"
+                        class="w-full px-3.5 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div class="lg:col-span-2 flex items-end">
+                    <button type="submit" class="w-full py-2 px-4 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/20 transition flex items-center justify-center gap-1.5">
+                        <i class="ph-bold ph-plus-circle text-base"></i>
+                        <span>Crear Meta</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Listado Dinámico de Metas con Sliders -->
+            <div id="goals-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Las tarjetas de metas se renderizan dinámicamente aquí -->
+            </div>
+        </section>
+
+        <!-- 4. SIMULADOR INTERACTIVO DE PROYECCIONES -->
+        <section aria-label="Simulador de Proyecciones" class="bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 text-white rounded-2xl p-5 sm:p-7 border border-indigo-500/30 shadow-xl space-y-6">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 mb-2">
+                        <i class="ph-fill ph-sparkle"></i> Simulador Inteligente "Qué pasaría si..."
+                    </span>
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Proyecta tu Patrimonio y tus Metas a Futuro</h2>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-1">
+                        Ajusta el horizonte de tiempo o simula un aporte mensual adicional para ver qué tan rápido cumplirás tus objetivos.
+                    </p>
+                </div>
+                <div class="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/10 min-w-[230px]">
+                    <span class="text-xs text-indigo-200 block">Patrimonio Total Proyectado</span>
+                    <span id="sim-total-projected" class="text-2xl sm:text-3xl font-extrabold text-emerald-400">$0.00</span>
+                    <span id="sim-monthly-used" class="text-[11px] text-slate-300 block mt-0.5">Con ahorro de $0/mes</span>
+                </div>
+            </div>
+
+            <!-- Controles de Simulación -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white/5 p-5 rounded-2xl border border-white/10">
+                <!-- Selector de Plazo -->
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-indigo-200">Horizonte de Proyección</label>
+                        <span id="sim-months-label" class="text-sm font-bold text-white bg-indigo-600 px-2.5 py-0.5 rounded-lg">12 meses (1 año)</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-2 mt-3">
+                        <button type="button" onclick="setSimMonths(6)" data-sim-m="6" class="sim-m-btn py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 transition">6 Meses</button>
+                        <button type="button" onclick="setSimMonths(12)" data-sim-m="12" class="sim-m-btn py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white shadow-md transition">1 Año</button>
+                        <button type="button" onclick="setSimMonths(36)" data-sim-m="36" class="sim-m-btn py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 transition">3 Años</button>
+                        <button type="button" onclick="setSimMonths(60)" data-sim-m="60" class="sim-m-btn py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 transition">5 Años</button>
+                    </div>
+                </div>
+
+                <!-- Slider de Ahorro Extra Mensual -->
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="sim-extra-slider" class="text-xs font-semibold uppercase tracking-wider text-indigo-200">Simular Ahorro Mensual Extra</label>
+                        <span id="sim-extra-value" class="text-sm font-bold text-emerald-400">+$0 / mes</span>
+                    </div>
+                    <input type="range" id="sim-extra-slider" min="0" max="5000" step="50" value="0" class="w-full my-3">
+                    <div class="flex justify-between text-[11px] text-slate-400">
+                        <span>Ritmo actual ($0 extra)</span>
+                        <span>+$2,500/mes</span>
+                        <span>+$5,000/mes</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resultados de Simulación por Meta -->
+            <div id="sim-goals-breakdown" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Tarjetas de proyección por meta -->
+            </div>
+        </section>
+
+        <!-- 5. REGISTRO DE MOVIMIENTOS E HISTORIAL -->
+        <section aria-label="Movimientos Financieros" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Formulario Rápido de Registro -->
+            <div class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm h-fit">
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-1 flex items-center gap-2">
+                    <i class="ph-duotone ph-plus-circle text-emerald-500 text-2xl"></i>
+                    Registrar Movimiento
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Anota ingresos o gastos en segundos.</p>
+
+                <form id="transaction-form" class="space-y-4">
+                    <!-- Selector Visual Tipo: Ingreso vs Gasto -->
+                    <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="tx-type" value="ingreso" class="peer sr-only" checked onchange="updateCategoryOptions()">
+                            <div class="py-2 text-center rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-400 peer-checked:bg-emerald-500 peer-checked:text-white peer-checked:shadow-sm transition flex items-center justify-center gap-1.5">
+                                <i class="ph-bold ph-arrow-down-left"></i> Ingreso
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="tx-type" value="gasto" class="peer sr-only" onchange="updateCategoryOptions()">
+                            <div class="py-2 text-center rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-400 peer-checked:bg-rose-500 peer-checked:text-white peer-checked:shadow-sm transition flex items-center justify-center gap-1.5">
+                                <i class="ph-bold ph-arrow-up-right"></i> Gasto
+                            </div>
+                        </label>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Descripción</label>
+                        <input type="text" id="tx-desc" required placeholder="Ej. Quincena, Supermercado, Gasolina..."
+                            class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Monto ($)</label>
+                            <input type="number" id="tx-amount" required min="0.01" step="0.01" placeholder="0.00"
+                                class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Fecha</label>
+                            <input type="date" id="tx-date" required
+                                class="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Categoría</label>
+                        <select id="tx-category" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <!-- Opciones pobladas dinámicamente según tipo -->
+                        </select>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 px-4 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white shadow-lg transition flex items-center justify-center gap-2">
+                        <i class="ph-bold ph-check-circle text-lg"></i>
+                        <span>Guardar Movimiento</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Historial de Movimientos con Filtros -->
+            <div class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white">Historial de Movimientos</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Consulta y filtra tus ingresos y egresos recientes</p>
+                    </div>
+
+                    <!-- Filtros Rápidos -->
+                    <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl self-start sm:self-auto">
+                        <button onclick="setTxFilter('todos')" data-filter="todos" class="tx-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition">Todos</button>
+                        <button onclick="setTxFilter('ingreso')" data-filter="ingreso" class="tx-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-emerald-600 transition">Ingresos</button>
+                        <button onclick="setTxFilter('gasto')" data-filter="gasto" class="tx-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-rose-600 transition">Gastos</button>
+                    </div>
+                </div>
+
+                <!-- Tabla / Lista Responsiva -->
+                <div class="overflow-x-auto flex-1">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                <th class="pb-3 pl-2">Descripción</th>
+                                <th class="pb-3">Categoría</th>
+                                <th class="pb-3 hidden sm:table-cell">Fecha</th>
+                                <th class="pb-3 text-right">Monto</th>
+                                <th class="pb-3 text-right pr-2">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactions-list" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+                            <!-- Filas generadas por JS -->
+                        </tbody>
+                    </table>
+                    <div id="tx-empty-state" class="hidden py-12 text-center text-slate-400">
+                        <i class="ph ph-receipt text-4xl mb-2 block mx-auto"></i>
+                        <p class="text-sm font-medium">No hay movimientos en esta vista.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 py-5 text-center text-xs text-slate-500 dark:text-slate-400">
+        FinanFlow • Tus datos se guardan automáticamente de forma segura en tu navegador.
+    </footer>
+
+    <!-- LÓGICA DE LA APLICACIÓN -->
+    <script>
+        // ==========================================
+        // 1. ESTADO Y CONFIGURACIÓN INICIAL
+        // ==========================================
+        const STORAGE_KEY = 'finanflow_data_v1';
+
+        const CATEGORIES = {
+            ingreso: ['Salario', 'Negocio / Freelance', 'Inversiones', 'Bonos / Extra', 'Otros Ingresos'],
+            gasto: ['Vivienda', 'Comida', 'Transporte', 'Servicios', 'Entretenimiento', 'Salud', 'Educación', 'Otros Gastos']
+        };
+
+        const CATEGORY_COLORS = {
+            'Vivienda': '#6366f1',
+            'Comida': '#f43f5e',
+            'Transporte': '#f59e0b',
+            'Servicios': '#06b6d4',
+            'Entretenimiento': '#8b5cf6',
+            'Salud': '#10b981',
+            'Educación': '#3b82f6',
+            'Otros Gastos': '#64748b'
+        };
+
+        const CATEGORY_ICONS = {
+            'Salario': 'ph-briefcase',
+            'Negocio / Freelance': 'ph-laptop',
+            'Inversiones': 'ph-chart-line-up',
+            'Bonos / Extra': 'ph-gift',
+            'Otros Ingresos': 'ph-coins',
+            'Vivienda': 'ph-house',
+            'Comida': 'ph-fork-knife',
+            'Transporte': 'ph-car',
+            'Servicios': 'ph-lightning',
+            'Entretenimiento': 'ph-game-controller',
+            'Salud': 'ph-heartbeat',
+            'Educación': 'ph-graduation-cap',
+            'Otros Gastos': 'ph-tag'
+        };
+
+        // Datos de ejemplo realistas para experiencia inmediata
+        const DEFAULT_DATA = {
+            transactions: [
+                { id: 't1', type: 'ingreso', desc: 'Salario Mensual Principal', amount: 3200, category: 'Salario', date: getRelativeDate(-12) },
+                { id: 't2', type: 'ingreso', desc: 'Proyecto Consultoría Web', amount: 650, category: 'Negocio / Freelance', date: getRelativeDate(-5) },
+                { id: 't3', type: 'gasto', desc: 'Renta Departamento', amount: 950, category: 'Vivienda', date: getRelativeDate(-10) },
+                { id: 't4', type: 'gasto', desc: 'Supermercado Quincenal', amount: 340, category: 'Comida', date: getRelativeDate(-8) },
+                { id: 't5', type: 'gasto', desc: 'Gasolina y Transporte', amount: 160, category: 'Transporte', date: getRelativeDate(-6) },
+                { id: 't6', type: 'gasto', desc: 'Luz, Internet y Telefonía', amount: 140, category: 'Servicios', date: getRelativeDate(-4) },
+                { id: 't7', type: 'gasto', desc: 'Cena y Cine Fin de Semana', amount: 110, category: 'Entretenimiento', date: getRelativeDate(-2) }
+            ],
+            goals: [
+                { id: 'g1', name: 'Fondo de Emergencia (3 meses)', target: 6000, term: 'corto', allocationPct: 45, manualSaved: 1200 },
+                { id: 'g2', name: 'Vacaciones de Verano', target: 2500, term: 'corto', allocationPct: 25, manualSaved: 400 },
+                { id: 'g3', name: 'Enganche Casa / Inversión', target: 25000, term: 'largo', allocationPct: 30, manualSaved: 3500 }
+            ]
+        };
+
+        let state = {
+            transactions: [],
+            goals: [],
+            txFilter: 'todos',
+            chartHorizon: 12,
+            simMonths: 12,
+            simExtraMonthly: 0
+        };
+
+        let expenseChartInstance = null;
+        let projectionChartInstance = null;
+
+        function getRelativeDate(daysOffset) {
+            const d = new Date();
+            d.setDate(d.getDate() + daysOffset);
+            return d.toISOString().split('T')[0];
+        }
+
+        // ==========================================
+        // 2. PERSISTENCIA Y NOTIFICACIONES UI
+        // ==========================================
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
+                    state.goals = Array.isArray(parsed.goals) ? parsed.goals : [];
+                } else {
+                    state.transactions = JSON.parse(JSON.stringify(DEFAULT_DATA.transactions));
+                    state.goals = JSON.parse(JSON.stringify(DEFAULT_DATA.goals));
+                    saveState();
+                }
+            } catch (e) {
+                console.error('Error cargando localStorage:', e);
+                state.transactions = JSON.parse(JSON.stringify(DEFAULT_DATA.transactions));
+                state.goals = JSON.parse(JSON.stringify(DEFAULT_DATA.goals));
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    transactions: state.transactions,
+                    goals: state.goals
+                }));
+            } catch (e) {
+                console.error('Error guardando en localStorage:', e);
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                info: 'bg-indigo-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                error: 'bg-rose-600 text-white'
+            };
+            const icons = {
+                success: 'ph-check-circle',
+                info: 'ph-info',
+                warning: 'ph-warning',
+                error: 'ph-x-circle'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="ph-fill ${icons[type] || icons.info} text-lg"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function showConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+
+            const okBtn = document.getElementById('confirm-ok');
+            const cancelBtn = document.getElementById('confirm-cancel');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            okBtn.onclick = () => {
+                cleanup();
+                onConfirm();
+            };
+            cancelBtn.onclick = cleanup;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // ==========================================
+        // 3. CÁLCULOS FINANCIEROS CENTRALES
+        // ==========================================
+        function formatCurrency(num) {
+            return new Intl.NumberFormat('es-MX', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(num || 0);
+        }
+
+        function getFinancialMetrics() {
+            const incomes = state.transactions.filter(t => t.type === 'ingreso');
+            const expenses = state.transactions.filter(t => t.type === 'gasto');
+
+            const totalIncome = incomes.reduce((sum, t) => sum + Number(t.amount), 0);
+            const totalExpense = expenses.reduce((sum, t) => sum + Number(t.amount), 0);
+            const netBalance = totalIncome - totalExpense;
+            const positiveSavings = Math.max(0, netBalance);
+
+            const totalAllocationPct = state.goals.reduce((sum, g) => sum + Number(g.allocationPct), 0);
+            const allocatedFromBalance = positiveSavings * (totalAllocationPct / 100);
+            const totalManualSaved = state.goals.reduce((sum, g) => sum + Number(g.manualSaved || 0), 0);
+            const totalAssignedToGoals = allocatedFromBalance + totalManualSaved;
+
+            const savingsRate = totalIncome > 0 ? ((netBalance / totalIncome) * 100) : 0;
+
+            return {
+                totalIncome,
+                totalExpense,
+                netBalance,
+                positiveSavings,
+                incomeCount: incomes.length,
+                expenseCount: expenses.length,
+                totalAllocationPct,
+                allocatedFromBalance,
+                totalAssignedToGoals,
+                savingsRate
+            };
+        }
+
+        // ==========================================
+        // 4. ACTUALIZACIÓN DE INTERFAZ (KPIs, METAS, MOVIMIENTOS)
+        // ==========================================
+        function renderAll() {
+            const metrics = getFinancialMetrics();
+            renderKPIs(metrics);
+            renderGoals(metrics);
+            renderTransactions();
+            renderSimulator(metrics);
+            updateCharts(metrics);
+        }
+
+        function renderKPIs(m) {
+            document.getElementById('kpi-income').textContent = formatCurrency(m.totalIncome);
+            document.getElementById('kpi-income-count').textContent = `${m.incomeCount} registro${m.incomeCount === 1 ? '' : 's'} de ingreso`;
+
+            document.getElementById('kpi-expense').textContent = formatCurrency(m.totalExpense);
+            document.getElementById('kpi-expense-count').textContent = `${m.expenseCount} registro${m.expenseCount === 1 ? '' : 's'} de gasto`;
+
+            const balanceEl = document.getElementById('kpi-balance');
+            balanceEl.textContent = formatCurrency(m.netBalance);
+            balanceEl.className = `text-2xl sm:text-3xl font-extrabold tracking-tight ${
+                m.netBalance >= 0 ? 'text-slate-900 dark:text-white' : 'text-rose-600 dark:text-rose-400'
+            }`;
+            document.getElementById('kpi-savings-rate').textContent = `Tasa de ahorro: ${m.savingsRate.toFixed(1)}%`;
+
+            document.getElementById('kpi-allocated').textContent = formatCurrency(m.totalAssignedToGoals);
+            document.getElementById('kpi-allocated-pct').textContent = `${m.totalAllocationPct}% del ahorro mensual repartido`;
+        }
+
+        // ==========================================
+        // 5. GESTOR DE METAS Y SLIDERS INTELIGENTES
+        // ==========================================
+        function renderGoals(m) {
+            const grid = document.getElementById('goals-grid');
+            const totalBadge = document.getElementById('total-allocation-badge');
+            const unallocBadge = document.getElementById('unallocated-badge');
+
+            totalBadge.textContent = `${m.totalAllocationPct}%`;
+            const remainingPct = Math.max(0, 100 - m.totalAllocationPct);
+            unallocBadge.textContent = remainingPct > 0 ? `(${remainingPct}% sin asignar)` : '(100% asignado)';
+
+            if (m.totalAllocationPct === 100) {
+                totalBadge.className = 'text-xl font-extrabold text-emerald-600 dark:text-emerald-400';
+            } else {
+                totalBadge.className = 'text-xl font-extrabold text-indigo-600 dark:text-indigo-400';
+            }
+
+            if (state.goals.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-10 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl text-slate-400">
+                        <i class="ph-duotone ph-target text-4xl mb-2 block mx-auto"></i>
+                        <p class="text-sm font-medium">Aún no tienes metas financieras. Crea tu primera meta arriba.</p>
+                    </div>`;
+                return;
+            }
+
+            grid.innerHTML = state.goals.map(goal => {
+                // El ahorro mensual asignado proviene del balance positivo * % de la meta
+                const monthlyAssigned = m.positiveSavings * (goal.allocationPct / 100);
+                // El acumulado actual suma aportes directos/previos + la asignación del balance actual
+                const currentAccumulated = Number(goal.manualSaved || 0) + monthlyAssigned;
+                const progressPct = Math.min(100, (currentAccumulated / goal.target) * 100);
+                const remainingAmount = Math.max(0, goal.target - currentAccumulated);
+
+                // Cálculo automático de tiempo restante según ritmo mensual asignado
+                let timeProjectionText = '';
+                if (remainingAmount <= 0) {
+                    timeProjectionText = '¡Meta alcanzada!';
+                } else if (monthlyAssigned <= 0) {
+                    timeProjectionText = 'Asigna % o genera ahorro positivo para proyectar';
+                } else {
+                    const monthsNeeded = remainingAmount / monthlyAssigned;
+                    if (monthsNeeded < 1) {
+                        const weeks = Math.max(1, Math.ceil(monthsNeeded * 4.33));
+                        timeProjectionText = `Faltan aprox. ${weeks} semana${weeks === 1 ? '' : 's'}`;
+                    } else if (monthsNeeded < 12) {
+                        const months = Math.ceil(monthsNeeded);
+                        timeProjectionText = `Faltan aprox. ${months} mes${months === 1 ? '' : 'es'}`;
+                    } else {
+                        const years = (monthsNeeded / 12).toFixed(1);
+                        timeProjectionText = `Faltan aprox. ${years} años (${Math.ceil(monthsNeeded)} meses)`;
+                    }
+                }
+
+                const termBadge = goal.term === 'corto'
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">Corto Plazo</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">Largo Plazo</span>`;
+
+                return `
+                <div class="p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-col justify-between gap-4 hover:border-indigo-300 dark:hover:border-indigo-700 transition">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 class="font-bold text-slate-900 dark:text-white text-base">${escapeHTML(goal.name)}</h3>
+                                    ${termBadge}
+                                </div>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                    Ritmo actual: <strong class="text-emerald-600 dark:text-emerald-400">+${formatCurrency(monthlyAssigned)}/mes</strong>
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button onclick="openDepositModal('${goal.id}')" title="Abonar dinero extra a esta meta"
+                                    class="p-2 rounded-xl text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition">
+                                    <i class="ph-bold ph-plus-circle text-lg"></i>
+                                </button>
+                                <button onclick="deleteGoal('${goal.id}')" title="Eliminar meta"
+                                    class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition">
+                                    <i class="ph-bold ph-trash text-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Barra de Progreso -->
+                        <div class="mt-3">
+                            <div class="flex justify-between text-xs font-semibold mb-1.5">
+                                <span class="text-slate-700 dark:text-slate-200">${formatCurrency(currentAccumulated)} <span class="font-normal text-slate-400">de ${formatCurrency(goal.target)}</span></span>
+                                <span class="text-indigo-600 dark:text-indigo-400">${progressPct.toFixed(1)}%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-500 ${progressPct >= 100 ? 'bg-emerald-500' : 'bg-gradient-to-r from-indigo-500 to-emerald-500'}" style="width: ${progressPct}%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Control Deslizante (Slider) de División de Ahorro -->
+                    <div class="pt-3 border-t border-slate-200/70 dark:border-slate-700/70">
+                        <div class="flex items-center justify-between text-xs mb-1.5">
+                            <span class="font-semibold text-slate-600 dark:text-slate-300">Porcentaje del ahorro mensual:</span>
+                            <span class="font-extrabold text-indigo-600 dark:text-indigo-400 text-sm">${goal.allocationPct}%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="${goal.allocationPct}"
+                            oninput="handleGoalSlider('${goal.id}', this.value)"
+                            class="w-full">
+                        <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mt-2">
+                            <span class="flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
+                                <i class="ph-fill ph-clock text-indigo-500"></i> ${timeProjectionText}
+                            </span>
+                            <span>Base previa: ${formatCurrency(goal.manualSaved || 0)}</span>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // Control inteligente: evita que la suma de porcentajes supere el 100%
+        function handleGoalSlider(goalId, rawValue) {
+            const desired = parseInt(rawValue, 10);
+            const otherSum = state.goals
+                .filter(g => g.id !== goalId)
+                .reduce((sum, g) => sum + Number(g.allocationPct), 0);
+
+            const maxAllowed = Math.max(0, 100 - otherSum);
+            const clampedValue = Math.min(desired, maxAllowed);
+
+            const targetGoal = state.goals.find(g => g.id === goalId);
+            if (targetGoal) {
+                targetGoal.allocationPct = clampedValue;
+                saveState();
+                renderAll();
+            }
+        }
+
+        function autoBalanceGoals() {
+            if (state.goals.length === 0) return;
+            const count = state.goals.length;
+            const base = Math.floor(100 / count);
+            let remainder = 100 - (base * count);
+
+            state.goals.forEach((g, idx) => {
+                g.allocationPct = base + (idx < remainder ? 1 : 0);
+            });
+
+            saveState();
+            renderAll();
+            showToast('Ahorro repartido equitativamente al 100%', 'info');
+        }
+
+        document.getElementById('goal-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('goal-name').value.trim();
+            const target = parseFloat(document.getElementById('goal-target').value);
+            const term = document.getElementById('goal-term').value;
+            let pct = parseInt(document.getElementById('goal-pct').value, 10) || 0;
+
+            const currentTotalPct = state.goals.reduce((sum, g) => sum + Number(g.allocationPct), 0);
+            const availablePct = Math.max(0, 100 - currentTotalPct);
+
+            if (pct > availablePct) {
+                pct = availablePct;
+                showToast(`Se ajustó al ${pct}% disponible para no exceder el 100%.`, 'warning');
+            }
+
+            state.goals.push({
+                id: 'g_' + Date.now(),
+                name,
+                target,
+                term,
+                allocationPct: pct,
+                manualSaved: 0
+            });
+
+            this.reset();
+            document.getElementById('goal-pct').value = Math.min(20, Math.max(0, 100 - (currentTotalPct + pct)));
+            saveState();
+            renderAll();
+            showToast('Meta financiera creada correctamente');
+        });
+
+        function deleteGoal(id) {
+            showConfirmModal('Eliminar Meta', '¿Deseas eliminar esta meta financiera? El porcentaje asignado quedará libre.', () => {
+                state.goals = state.goals.filter(g => g.id !== id);
+                saveState();
+                renderAll();
+                showToast('Meta eliminada', 'info');
+            });
+        }
+
+        // Modal de aporte directo
+        function openDepositModal(goalId) {
+            const goal = state.goals.find(g => g.id === goalId);
+            if (!goal) return;
+            document.getElementById('deposit-goal-id').value = goal.id;
+            document.getElementById('deposit-goal-name').textContent = `Meta: ${goal.name}`;
+            document.getElementById('deposit-amount').value = '';
+            const modal = document.getElementById('deposit-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDepositModal() {
+            const modal = document.getElementById('deposit-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('deposit-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const goalId = document.getElementById('deposit-goal-id').value;
+            const amount = parseFloat(document.getElementById('deposit-amount').value);
+            const goal = state.goals.find(g => g.id === goalId);
+            if (goal && amount > 0) {
+                goal.manualSaved = (Number(goal.manualSaved) || 0) + amount;
+                saveState();
+                renderAll();
+                closeDepositModal();
+                showToast(`Se abonaron ${formatCurrency(amount)} a "${goal.name}"`);
+            }
+        });
+
+        // ==========================================
+        // 6. SIMULADOR DE PROYECCIONES
+        // ==========================================
+        function setSimMonths(months) {
+            state.simMonths = months;
+            document.querySelectorAll('.sim-m-btn').forEach(btn => {
+                const m = parseInt(btn.dataset.simM, 10);
+                if (m === months) {
+                    btn.className = 'sim-m-btn py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white shadow-md transition';
+                } else {
+                    btn.className = 'sim-m-btn py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-slate-200 transition';
+                }
+            });
+            const labelMap = {
+                6: '6 meses',
+                12: '12 meses (1 año)',
+                36: '36 meses (3 años)',
+                60: '60 meses (5 años)'
+            };
+            document.getElementById('sim-months-label').textContent = labelMap[months] || `${months} meses`;
+            renderSimulator(getFinancialMetrics());
+        }
+
+        document.getElementById('sim-extra-slider').addEventListener('input', function(e) {
+            state.simExtraMonthly = parseFloat(e.target.value) || 0;
+            document.getElementById('sim-extra-value').textContent = `+${formatCurrency(state.simExtraMonthly)} / mes`;
+            renderSimulator(getFinancialMetrics());
+        });
+
+        function renderSimulator(m) {
+            const simulatedMonthlySavings = m.positiveSavings + state.simExtraMonthly;
+            const existingSaved = state.goals.reduce((sum, g) => sum + Number(g.manualSaved || 0), 0);
+            const totalProjected = existingSaved + (simulatedMonthlySavings * state.simMonths);
+
+            document.getElementById('sim-total-projected').textContent = formatCurrency(totalProjected);
+            document.getElementById('sim-monthly-used').textContent = `Ahorro proyectado: ${formatCurrency(simulatedMonthlySavings)} / mes`;
+
+            const container = document.getElementById('sim-goals-breakdown');
+            if (state.goals.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 col-span-full">Crea metas arriba para ver cómo crecerán en este simulador.</p>`;
+                return;
+            }
+
+            container.innerHTML = state.goals.map(goal => {
+                const monthlyForGoal = simulatedMonthlySavings * (goal.allocationPct / 100);
+                const projectedAmount = Number(goal.manualSaved || 0) + (monthlyForGoal * state.simMonths);
+                const pctAchieved = Math.min(100, (projectedAmount / goal.target) * 100);
+                const completed = projectedAmount >= goal.target;
+
+                return `
+                <div class="bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <h4 class="font-bold text-sm text-white truncate">${escapeHTML(goal.name)}</h4>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-md ${completed ? 'bg-emerald-500/20 text-emerald-300' : 'bg-indigo-500/30 text-indigo-200'}">
+                                ${goal.allocationPct}%
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-300">Aporte simulado: <strong class="text-white">${formatCurrency(monthlyForGoal)}/mes</strong></p>
+                    </div>
+
+                    <div class="mt-4">
+                        <div class="flex justify-between items-baseline mb-1">
+                            <span class="text-lg font-extrabold ${completed ? 'text-emerald-400' : 'text-white'}">${formatCurrency(projectedAmount)}</span>
+                            <span class="text-[11px] text-slate-300">Meta: ${formatCurrency(goal.target)}</span>
+                        </div>
+                        <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full ${completed ? 'bg-emerald-400' : 'bg-indigo-400'}" style="width: ${pctAchieved}%"></div>
+                        </div>
+                        <p class="text-[11px] mt-1.5 ${completed ? 'text-emerald-300 font-semibold' : 'text-slate-300'}">
+                            ${completed ? '✓ Objetivo superado en este plazo' : `${pctAchieved.toFixed(1)}% completado en ${state.simMonths} meses`}
+                        </p>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // ==========================================
+        // 7. MOVIMIENTOS (INGRESOS Y EGRESOS)
+        // ==========================================
+        function updateCategoryOptions() {
+            const selectedType = document.querySelector('input[name="tx-type"]:checked').value;
+            const select = document.getElementById('tx-category');
+            select.innerHTML = CATEGORIES[selectedType]
+                .map(cat => `<option value="${cat}">${cat}</option>`)
+                .join('');
+        }
+
+        document.getElementById('transaction-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const type = document.querySelector('input[name="tx-type"]:checked').value;
+            const desc = document.getElementById('tx-desc').value.trim();
+            const amount = parseFloat(document.getElementById('tx-amount').value);
+            const date = document.getElementById('tx-date').value;
+            const category = document.getElementById('tx-category').value;
+
+            if (!desc || isNaN(amount) || amount <= 0) return;
+
+            state.transactions.unshift({
+                id: 'tx_' + Date.now(),
+                type,
+                desc,
+                amount,
+                category,
+                date
+            });
+
+            // Ordenar por fecha más reciente
+            state.transactions.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            document.getElementById('tx-desc').value = '';
+            document.getElementById('tx-amount').value = '';
+            saveState();
+            renderAll();
+            showToast(`${type === 'ingreso' ? 'Ingreso' : 'Gasto'} registrado: ${formatCurrency(amount)}`);
+        });
+
+        function setTxFilter(filter) {
+            state.txFilter = filter;
+            document.querySelectorAll('.tx-filter-btn').forEach(btn => {
+                if (btn.dataset.filter === filter) {
+                    btn.className = 'tx-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition';
+                } else {
+                    btn.className = 'tx-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 transition';
+                }
+            });
+            renderTransactions();
+        }
+
+        function deleteTransaction(id) {
+            state.transactions = state.transactions.filter(t => t.id !== id);
+            saveState();
+            renderAll();
+            showToast('Movimiento eliminado', 'info');
+        }
+
+        function renderTransactions() {
+            const tbody = document.getElementById('transactions-list');
+            const emptyState = document.getElementById('tx-empty-state');
+
+            const filtered = state.transactions.filter(t => {
+                if (state.txFilter === 'todos') return true;
+                return t.type === state.txFilter;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filtered.map(tx => {
+                const isIncome = tx.type === 'ingreso';
+                const icon = CATEGORY_ICONS[tx.category] || 'ph-circle';
+                return `
+                <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition group">
+                    <td class="py-3.5 pl-2">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                                isIncome
+                                    ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-400'
+                                    : 'bg-rose-50 text-rose-600 dark:bg-rose-950/70 dark:text-rose-400'
+                            }">
+                                <i class="ph-bold ${icon} text-lg"></i>
+                            </div>
+                            <div>
+                                <p class="font-semibold text-slate-800 dark:text-slate-100 leading-tight">${escapeHTML(tx.desc)}</p>
+                                <span class="text-[11px] text-slate-400 sm:hidden">${tx.date}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3.5">
+                        <span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            ${escapeHTML(tx.category)}
+                        </span>
+                    </td>
+                    <td class="py-3.5 text-xs text-slate-500 dark:text-slate-400 hidden sm:table-cell">${tx.date}</td>
+                    <td class="py-3.5 text-right font-bold whitespace-nowrap ${
+                        isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                    }">
+                        ${isIncome ? '+' : '-'}${formatCurrency(tx.amount)}
+                    </td>
+                    <td class="py-3.5 text-right pr-2">
+                        <button onclick="deleteTransaction('${tx.id}')" title="Eliminar registro"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition">
+                            <i class="ph-bold ph-trash text-base"></i>
+                        </button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        // ==========================================
+        // 8. GRÁFICOS INTERACTIVOS (CHART.JS)
+        // ==========================================
+        function setChartHorizon(months) {
+            state.chartHorizon = months;
+            document.querySelectorAll('.horizon-btn').forEach(btn => {
+                if (parseInt(btn.dataset.horizon, 10) === months) {
+                    btn.className = 'horizon-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm transition';
+                } else {
+                    btn.className = 'horizon-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 transition';
+                }
+            });
+            updateCharts(getFinancialMetrics());
+        }
+
+        function updateCharts(m) {
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+            const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(100, 116, 139, 0.1)';
+
+            // 1. Gráfico de Dona (Gastos por Categoría)
+            const expenses = state.transactions.filter(t => t.type === 'gasto');
+            const categoryTotals = {};
+            expenses.forEach(e => {
+                categoryTotals[e.category] = (categoryTotals[e.category] || 0) + Number(e.amount);
+            });
+
+            const labels = Object.keys(categoryTotals);
+            const values = Object.values(categoryTotals);
+            const bgColors = labels.map(l => CATEGORY_COLORS[l] || '#6366f1');
+
+            const expenseCanvas = document.getElementById('expenseChart');
+            const emptyExpense = document.getElementById('expense-empty-state');
+
+            if (labels.length === 0) {
+                expenseCanvas.classList.add('hidden');
+                emptyExpense.classList.remove('hidden');
+            } else {
+                expenseCanvas.classList.remove('hidden');
+                emptyExpense.classList.add('hidden');
+
+                if (expenseChartInstance) expenseChartInstance.destroy();
+                expenseChartInstance = new Chart(expenseCanvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels,
+                        datasets: [{
+                            data: values,
+                            backgroundColor: bgColors,
+                            borderWidth: isDark ? 2 : 3,
+                            borderColor: isDark ? '#0f172a' : '#ffffff',
+                            hoverOffset: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '66%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    color: textColor,
+                                    usePointStyle: true,
+                                    padding: 14,
+                                    font: { family: 'Inter', size: 11, weight: '600' }
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: ctx => ` ${ctx.label}: ${formatCurrency(ctx.parsed)}`
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // 2. Gráfico de Línea (Proyección Acumulada de Ahorros y Metas)
+            const projCanvas = document.getElementById('projectionChart');
+            const horizon = state.chartHorizon;
+            const step = horizon === 12 ? 1 : horizon === 36 ? 3 : 6;
+            const timeLabels = [];
+            const totalSavingsSeries = [];
+            const allocatedGoalsSeries = [];
+
+            const baseSaved = state.goals.reduce((s, g) => s + Number(g.manualSaved || 0), 0);
+            const monthlySave = m.positiveSavings;
+            const monthlyToGoals = monthlySave * (m.totalAllocationPct / 100);
+
+            for (let month = 0; month <= horizon; month += step) {
+                timeLabels.push(month === 0 ? 'Hoy' : `Mes ${month}`);
+                totalSavingsSeries.push(baseSaved + (monthlySave * month));
+                allocatedGoalsSeries.push(baseSaved + (monthlyToGoals * month));
+            }
+
+            if (projectionChartInstance) projectionChartInstance.destroy();
+            projectionChartInstance = new Chart(projCanvas, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [
+                        {
+                            label: 'Ahorro Total Acumulado',
+                            data: totalSavingsSeries,
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                            fill: true,
+                            tension: 0.35,
+                            borderWidth: 3,
+                            pointRadius: 3
+                        },
+                        {
+                            label: 'Capital Destinado a Metas',
+                            data: allocatedGoalsSeries,
+                            borderColor: '#6366f1',
+                            backgroundColor: 'rgba(99, 102, 241, 0.08)',
+                            fill: true,
+                            tension: 0.35,
+                            borderWidth: 2.5,
+                            borderDash: [5, 5],
+                            pointRadius: 3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                color: textColor,
+                                usePointStyle: true,
+                                font: { family: 'Inter', size: 11, weight: '600' }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ` ${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: textColor, font: { family: 'Inter', size: 11 } }
+                        },
+                        y: {
+                            grid: { color: gridColor },
+                            ticks: {
+                                color: textColor,
+                                font: { family: 'Inter', size: 11 },
+                                callback: val => '$' + val.toLocaleString('es-MX')
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // 9. EXPORTACIÓN CSV, RESET Y TEMA OSCURO
+        // ==========================================
+        function exportToCSV() {
+            let csv = '\uFEFF'; // BOM para acentos en Excel
+            csv += 'TIPO,DESCRIPCION,CATEGORIA,FECHA,MONTO\n';
+            state.transactions.forEach(t => {
+                const descClean = `"${t.desc.replace(/"/g, '""')}"`;
+                csv += `${t.type.toUpperCase()},${descClean},${t.category},${t.date},${t.amount}\n`;
+            });
+
+            csv += '\nMETAS FINANCIERAS\n';
+            csv += 'META,PLAZO,OBJETIVO,ASIGNACION_PCT,AHORRO_BASE\n';
+            state.goals.forEach(g => {
+                const nameClean = `"${g.name.replace(/"/g, '""')}"`;
+                csv += `${nameClean},${g.term},${g.target},${g.allocationPct}%,${g.manualSaved || 0}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `FinanFlow_Reporte_${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('Archivo CSV descargado para Excel');
+        }
+
+        function confirmResetDemo() {
+            showConfirmModal(
+                'Restaurar Datos de Ejemplo',
+                'Esto reemplazará tus movimientos y metas actuales con los datos de demostración iniciales.',
+                () => {
+                    state.transactions = JSON.parse(JSON.stringify(DEFAULT_DATA.transactions));
+                    state.goals = JSON.parse(JSON.stringify(DEFAULT_DATA.goals));
+                    saveState();
+                    renderAll();
+                    showToast('Datos de ejemplo restaurados', 'info');
+                }
+            );
+        }
+
+        function confirmClearAll() {
+            showConfirmModal(
+                'Limpiar Todos los Datos',
+                'Se eliminarán todos tus movimientos y metas guardadas para empezar desde cero. ¿Continuar?',
+                () => {
+                    state.transactions = [];
+                    state.goals = [];
+                    saveState();
+                    renderAll();
+                    showToast('Todos los datos fueron eliminados', 'warning');
+                }
+            );
+        }
+
+        // Alternar Tema Claro / Oscuro
+        const themeToggle = document.getElementById('theme-toggle');
+        const themeIcon = document.getElementById('theme-icon');
+
+        function applyTheme(isDark) {
+            if (isDark) {
+                document.documentElement.classList.add('dark');
+                themeIcon.className = 'ph-fill ph-sun text-lg';
+            } else {
+                document.documentElement.classList.remove('dark');
+                themeIcon.className = 'ph-fill ph-moon text-lg';
+            }
+            localStorage.setItem('finanflow_theme', isDark ? 'dark' : 'light');
+            updateCharts(getFinancialMetrics());
+        }
+
+        themeToggle.addEventListener('click', () => {
+            const isDark = !document.documentElement.classList.contains('dark');
+            applyTheme(isDark);
+        });
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // ==========================================
+        // 10. INICIALIZACIÓN AL CARGAR LA PÁGINA
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            // Configurar fecha actual por defecto en el formulario
+            document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+            updateCategoryOptions();
+
+            // Cargar preferencia de tema
+            const savedTheme = localStorage.getItem('finanflow_theme');
+            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+                document.documentElement.classList.add('dark');
+                themeIcon.className = 'ph-fill ph-sun text-lg';
+            }
+
+            loadState();
+            renderAll();
+        });
+    </script>
+</body>
+</html>
